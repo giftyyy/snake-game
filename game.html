@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Classic Snake Game</title>
+    <style>
+        /* Center the game container perfectly on the screen */
+        body {
+            background-color: #1a1a1a;
+            color: #ffffff;
+            font-family: 'Arial', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            overflow: hidden; /* Prevents scrollbars when using arrow keys */
+        }
+
+        h1 {
+            margin-bottom: 10px;
+        }
+
+        #score-board {
+            font-size: 24px;
+            margin-bottom: 20px;
+        }
+
+        /* Style the HTML5 game canvas */
+        canvas {
+            background-color: #000000;
+            border: 4px solid #4caf50;
+            box-shadow: 0 0 20px rgba(76, 175, 80, 0.5);
+        }
+
+        #game-over-text {
+            color: #ff3333;
+            font-size: 20px;
+            font-weight: bold;
+            margin-top: 15px;
+            height: 24px; /* Reserves space to prevent screen jumping */
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Snake Game</h1>
+    <div id="score-board">Score: <span id="score">0</span></div>
+    
+    <!-- The HTML5 canvas acts as our game board -->
+    <canvas id="gameCanvas" width="400" height="400"></canvas>
+    
+    <div id="game-over-text"></div>
+
+    <script>
+        const canvas = document.getElementById("gameCanvas");
+        const ctx = canvas.getContext("2d");
+        const scoreDisplay = document.getElementById("score");
+        const gameOverDisplay = document.getElementById("game-over-text");
+
+        // Grid configurations 
+        const gridSize = 20; 
+        const tileCount = canvas.width / gridSize; // 20x20 grid system
+
+        // Game state variables
+        let snake = [{ x: 10, y: 10 }]; // Starts snake body at center grid
+        let food = { x: 5, y: 5 };
+        let dx = 0; // Horizontal velocity
+        let dy = 0; // Vertical velocity
+        let score = 0;
+        let gameInterval;
+        const gameSpeed = 100; // Refreshes game every 100ms
+
+        // Listen for keyboard controls
+        document.addEventListener("keydown", changeDirection);
+
+        // Start the core game engine loop
+        function startGame() {
+            gameInterval = setInterval(updateGame, gameSpeed);
+        }
+
+        // Master update function handling positions, rules, and rendering
+        function updateGame() {
+            moveSnake();
+
+            if (checkGameOver()) {
+                clearInterval(gameInterval);
+                gameOverDisplay.textContent = "Game Over! Press Spacebar to Restart.";
+                return;
+            }
+
+            checkFoodCollision();
+            clearCanvas();
+            drawFood();
+            drawSnake();
+        }
+
+        // Clears the board to prepare for the next frame
+        function clearCanvas() {
+            ctx.fillStyle = "#000000";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+        }
+
+        // Renders the snake body segments
+        function drawSnake() {
+            ctx.fillStyle = "#4caf50"; // Green color
+            snake.forEach(part => {
+                ctx.fillRect(part.x * gridSize, part.y * gridSize, gridSize - 2, gridSize - 2);
+            });
+        }
+
+        // Renders the target food item
+        function drawFood() {
+            ctx.fillStyle = "#ff3333"; // Red color
+            ctx.fillRect(food.x * gridSize, food.y * gridSize, gridSize - 2, gridSize - 2);
+        }
+
+        // Advances snake forward based on current velocity directional flags
+        function moveSnake() {
+            const head = { x: snake[0].x + dx, y: snake[0].y + dy };
+            snake.unshift(head); // Add new head position to front
+            snake.pop(); // Remove the tail segment to simulate forward movement
+        }
+
+        // Changes trajectory while safely ignoring immediate reverse actions
+        function changeDirection(event) {
+            const keyPressed = event.keyCode;
+            
+            const LEFT = 37;
+            const UP = 38;
+            const RIGHT = 39;
+            const DOWN = 40;
+            const SPACEBAR = 32;
+
+            // Handle game reset condition
+            if (keyPressed === SPACEBAR && gameOverDisplay.textContent !== "") {
+                resetGame();
+                return;
+            }
+
+            // Prevent user from running directly back into their own neck
+            if (keyPressed === LEFT && dx === 0) { dx = -1; dy = 0; }
+            if (keyPressed === UP && dy === 0) { dx = 0; dy = -1; }
+            if (keyPressed === RIGHT && dx === 0) { dx = 1; dy = 0; }
+            if (keyPressed === DOWN && dy === 0) { dx = 0; dy = 1; }
+        }
+
+        // Checks if snake head hits a wall boundary or its own tail
+        function checkGameOver() {
+            const head = snake[0];
+
+            // Wall collisions
+            if (head.x < 0 || head.x >= tileCount || head.y < 0 || head.y >= tileCount) {
+                return true;
+            }
+
+            // Self-destructive body collisions (skipping checking head against head at index 0)
+            for (let i = 1; i < snake.length; i++) {
+                if (head.x === snake[i].x && head.y === snake[i].y) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        // Handles eating food logic, score tallies, and spawning next target
+        function checkFoodCollision() {
+            const head = snake[0];
+            if (head.x === food.x && head.y === food.y) {
+                score++;
+                scoreDisplay.textContent = score;
+                
+                // Grow the snake by keeping the original tail block intact this frame
+                snake.push({}); 
+                
+                spawnFood();
+            }
+        }
+
+        // Relocates food onto a random grid square
+        function spawnFood() {
+            food.x = Math.floor(Math.random() * tileCount);
+            food.y = Math.floor(Math.random() * tileCount);
+
+            // Edge case check: Avoid spawning food directly on top of the snake's body
+            snake.forEach(part => {
+                if (part.x === food.x && part.y === food.y) {
+                    spawnFood();
+                }
+            });
+        }
+
+        // Restores game data array states to original defaults
+        function resetGame() {
+            snake = [{ x: 10, y: 10 }];
+            dx = 0;
+            dy = 0;
+            score = 0;
+            scoreDisplay.textContent = score;
+            gameOverDisplay.textContent = "";
+            spawnFood();
+            startGame();
+        }
+
+        // Initialize first run
+        spawnFood();
+        startGame();
+    </script>
+</body>
+</html>
